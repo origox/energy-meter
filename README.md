@@ -108,6 +108,8 @@ The device publishes data to the following MQTT topics:
 | `status` | WiFi and MQTT state, e.g. `WiFi:OK MQTT:OK` | |
 | `uptime` | Device uptime | seconds |
 | `rssi` | WiFi signal strength | dBm |
+| `bssid` | MAC address of the access point the board is joined to | |
+| `wifi_strongest_ap_scan` | 1 when the board picks the strongest access point, 0 when it joins the first one it finds (NINA firmware older than 3.0.2) | |
 | `wifi_reconnects` | WiFi (re)connects since boot | count |
 | `mqtt_reconnects` | MQTT (re)connects since boot | count |
 | `reset_cause` | Why the board last rebooted (SAMD21 `PM->RCAUSE`): 1 power-on, 4 brownout, 16 reset pin, 32 watchdog, 64 offline reboot | |
@@ -143,6 +145,10 @@ The device publishes data to the following MQTT topics:
 - **Watchdog**: A 16 s hardware watchdog reboots the board if the main loop stalls
 - **Offline reboot**: The board reboots if no heartbeat has reached the broker for 10 minutes
 - **P1 Data**: Real-time parsing and publishing
+
+### Access point choice
+
+With several access points on the same SSID, the NINA module by default joins the first one it hears, even when another is much stronger. On each (re)connect the sketch asks the module to scan every channel and join the access point with the strongest signal instead. This needs NINA firmware 3.0.2 or later; update it with the Arduino IDE (Tools → WiFi101 / WiFiNINA Firmware Updater) or `arduino-fwuploader`. With older firmware the board logs a warning and connects as before. Check `bssid` and `rssi` to see which access point it picked.
 
 ### Power
 

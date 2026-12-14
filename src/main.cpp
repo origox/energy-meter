@@ -71,6 +71,8 @@ void loop() {
       lastHeartbeatOkTime = currentTime;
       publishReadout("uptime", String(currentTime / 1000));
       publishReadout("rssi", String(WiFi.RSSI()));
+      publishReadout("bssid", currentBssid());
+      publishReadout("wifi_strongest_ap_scan", String(wifiStrongestApScan ? 1 : 0));
       publishReadout("wifi_reconnects", String(wifiReconnectCount));
       publishReadout("mqtt_reconnects", String(mqttReconnectCount));
       publishReadout("reset_cause", String(resetCause));
