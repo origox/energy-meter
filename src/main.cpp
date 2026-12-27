@@ -5,6 +5,7 @@
 #include <ObisParser.h>
 #include <MqttHelper.h>
 #include <WifiSetup.h>
+#include <OfflineGuard.h>
 #include <Adafruit_SleepyDog.h>
 // #include <DHTSensor.h>  // Disabled - no DHT sensor connected
 
@@ -18,11 +19,6 @@ unsigned long lastHeartbeatTime = 0;
 const unsigned long heartbeatInterval = 30000;  // Heartbeat every 30 seconds
 // unsigned long lastDHTReadTime = 0;  // Disabled - no DHT sensor
 // const unsigned long dhtReadInterval = 15000;  // Read DHT sensor every 15 seconds (for testing)
-
-// Reboot if no heartbeat has reached the broker for this long. Catches the
-// case where the loop still runs but WiFi/MQTT never come back.
-unsigned long lastHeartbeatOkTime = 0;
-const unsigned long maxOfflineTime = 600000;  // 10 minutes
 
 // Hardware watchdog: reboots the board if loop() stalls, e.g. a hang inside
 // the WiFiNINA driver. 16 s is the SAMD21 maximum.
@@ -54,7 +50,7 @@ void setup() {
 }
 
 void loop() {
-  Watchdog.reset();
+  feedWatchdog();  // Also reboots after 10 minutes offline
   unsigned long currentTime = millis();
   
   // Maintain WiFi + MQTT connection (MqttHelper handles reconnects)
@@ -68,7 +64,7 @@ void loop() {
     Serial.println("Status: " + status);
     
     if (publishReadout("status", status)) {
-      lastHeartbeatOkTime = currentTime;
+      markOnline();
       publishReadout("uptime", String(currentTime / 1000));
       publishReadout("rssi", String(WiFi.RSSI()));
       publishReadout("bssid", currentBssid());
@@ -78,12 +74,6 @@ void loop() {
       publishReadout("reset_cause", String(resetCause));
       Serial.println("Heartbeat sent to MQTT");
     }
-  }
-  
-  if (currentTime - lastHeartbeatOkTime >= maxOfflineTime) {
-    Serial.println("No heartbeat delivered for 10 minutes - rebooting");
-    Serial.flush();
-    NVIC_SystemReset();
   }
   
   // Read and publish DHT sensor data periodically - DISABLED (no sensor connected)

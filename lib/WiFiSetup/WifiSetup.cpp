@@ -1,5 +1,5 @@
 #include "WifiSetup.h"
-#include <Adafruit_SleepyDog.h>
+#include <OfflineGuard.h>
 #include <utility/spi_drv.h>
 
 unsigned long wifiReconnectCount = 0;
@@ -42,17 +42,13 @@ static bool setStrongestApScan() {
   return ok && data == 1;
 }
 
-static void feedWatchdog() {
-  Watchdog.reset();
-}
-
 void connectToWiFi() {
   wifiReconnectCount++;
 
   // WiFi.end() holds the NINA module in reset; begin() then reboots it.
   // Calling begin() alone cannot recover a wedged module.
   WiFi.end();
-  Watchdog.reset();
+  feedWatchdog();
 
   // begin() blocks up to _timeout (library default 50 s); keep it short and
   // let it feed the watchdog while it waits.
@@ -61,7 +57,7 @@ void connectToWiFi() {
 
   // Talking to the module brings it out of reset again (~760 ms).
   const char* fw = WiFi.firmwareVersion();
-  Watchdog.reset();
+  feedWatchdog();
   if (firmwareAtLeast(fw, 3, 0, 2)) {
     wifiStrongestApScan = setStrongestApScan();
   } else {
@@ -76,7 +72,7 @@ void connectToWiFi() {
   Serial.print("Connecting to SSID: ");
   Serial.println(SECRET_SSID);
   WiFi.begin(SECRET_SSID, SECRET_PASS);
-  Watchdog.reset();
+  feedWatchdog();
 
   if (WiFi.status() == WL_CONNECTED) {
     Serial.print("WiFi connected, IP: ");
