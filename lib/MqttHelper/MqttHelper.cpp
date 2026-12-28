@@ -10,6 +10,10 @@ PubSubClient client(wifiClient);
 static unsigned long lastReconnectAttempt = 0;
 const unsigned long reconnectInterval = 5000;  // Try reconnecting every 5 seconds
 
+// connect() blocks for about 19.5 s when the broker's network drops our
+// packets, plus up to 5 s waiting for the MQTT reply. The watchdog allows 16 s.
+const unsigned long maxConnectTime = 30000;
+
 unsigned long mqttReconnectCount = 0;
 
 bool reconnect() {
@@ -32,7 +36,11 @@ bool reconnect() {
   feedWatchdog();
   wifiClient.stop();  // Drop any half-open socket left by a silent disconnect
 
-  if (client.connect("ArduinoClient", SECRET_MQTT_USERNAME, SECRET_MQTT_PASSWORD)) {
+  beginBlockingCall(maxConnectTime);
+  bool connected = client.connect("ArduinoClient", SECRET_MQTT_USERNAME, SECRET_MQTT_PASSWORD);
+  endBlockingCall();
+
+  if (connected) {
     Serial.println("connected");
     mqttReconnectCount++;
     client.publish((String(SECRET_MQTT_TOPIC_PREFIX) + "status").c_str(), "online");

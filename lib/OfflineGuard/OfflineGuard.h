@@ -12,4 +12,10 @@ void markOnline();  // Call when a heartbeat has been delivered
 // happy while it retries must not be able to postpone the offline reboot.
 void feedWatchdog();
 
+// Bracket a library call that can block longer than the 16 s watchdog without
+// feeding it. The SysTick interrupt feeds it meanwhile, but only for maxMs: a
+// call that never returns still ends in a watchdog reset, 16 s after that.
+void beginBlockingCall(unsigned long maxMs);
+void endBlockingCall();
+
 #endif // OFFLINE_GUARD_H
