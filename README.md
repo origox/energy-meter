@@ -142,8 +142,8 @@ The device publishes data to the following MQTT topics:
 
 - **WiFi/MQTT**: Reconnect attempted every 5 seconds; each WiFi reconnect power-cycles the NINA module (`WiFi.end()` before `WiFi.begin()`)
 - **Heartbeat**: `status`, `uptime`, `rssi`, reconnect counters and `reset_cause` published every 30 seconds
-- **Watchdog**: A 16 s hardware watchdog reboots the board if the main loop stalls
-- **Offline reboot**: The board reboots if no heartbeat has reached the broker for 10 minutes
+- **Watchdog**: A 16 s hardware watchdog reboots the board if the main loop stalls. An MQTT connection attempt can block longer than that, so it gets up to 30 s extra
+- **Offline reboot**: The board reboots if no heartbeat has reached the broker for 10 minutes. The check runs on every watchdog feed (`lib/OfflineGuard/`), so call `feedWatchdog()`, never `Watchdog.reset()` directly
 - **P1 Data**: Real-time parsing and publishing
 
 ### Access point choice

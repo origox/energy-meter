@@ -1,7 +1,7 @@
 #include <MqttHelper.h>
 #include <WiFiNINA.h>
 #include <WiFiClient.h>  // Changed from WiFiSSLClient for non-SSL connection
-#include <Adafruit_SleepyDog.h>
+#include <OfflineGuard.h>
 #include "WifiSetup.h"
 
 WiFiClient wifiClient;  // Use WiFiClient for port 1883 (non-SSL)
@@ -10,6 +10,10 @@ PubSubClient client(wifiClient);
 static unsigned long lastReconnectAttempt = 0;
 const unsigned long reconnectInterval = 5000;  // Try reconnecting every 5 seconds
 
+// connect() blocks for about 19.5 s when the broker's network drops our
+// packets, plus up to 5 s waiting for the MQTT reply. The watchdog allows 16 s.
+const unsigned long maxConnectTime = 30000;
+
 unsigned long mqttReconnectCount = 0;
 
 bool reconnect() {
@@ -17,22 +21,26 @@ bool reconnect() {
     return true;
   }
 
-  // Non-blocking: only attempt once per interval
-  unsigned long now = millis();
-  if (now - lastReconnectAttempt < reconnectInterval) {
+  // An attempt can block for 10 s or more, so the interval is counted from
+  // the end of the last one. Otherwise the next attempt is due immediately.
+  if (millis() - lastReconnectAttempt < reconnectInterval) {
     return false;
   }
-  lastReconnectAttempt = now;
 
   if (!checkWiFiConnection()) {
+    lastReconnectAttempt = millis();
     return false;
   }
 
   Serial.print("Attempting MQTT connection...");
-  Watchdog.reset();
+  feedWatchdog();
   wifiClient.stop();  // Drop any half-open socket left by a silent disconnect
 
-  if (client.connect("ArduinoClient", SECRET_MQTT_USERNAME, SECRET_MQTT_PASSWORD)) {
+  beginBlockingCall(maxConnectTime);
+  bool connected = client.connect("ArduinoClient", SECRET_MQTT_USERNAME, SECRET_MQTT_PASSWORD);
+  endBlockingCall();
+
+  if (connected) {
     Serial.println("connected");
     mqttReconnectCount++;
     client.publish((String(SECRET_MQTT_TOPIC_PREFIX) + "status").c_str(), "online");
@@ -41,6 +49,7 @@ bool reconnect() {
 
   Serial.print("failed, rc=");
   Serial.println(client.state());
+  lastReconnectAttempt = millis();
   return false;
 }
 
@@ -52,16 +61,13 @@ void setupMqtt() {
 }
 
 bool publishReadout(const String& topic, const String& payload) {
+  // Drop the value while offline. mqttLoop() owns reconnecting: doing it here
+  // would block on every P1 line and keep loop() from ever finishing.
   if (!client.connected()) {
-    reconnect();
+    return false;
   }
 
-  // Always call loop to maintain connection
-  client.loop();
-
-  if (!client.connected()) {
-    return false;  // Can't publish if not connected
-  }
+  client.loop();  // Maintain the connection
 
   // Publish and check for success
   bool success = client.publish((String(SECRET_MQTT_TOPIC_PREFIX) + topic).c_str(), payload.c_str());
