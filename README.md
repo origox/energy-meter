@@ -161,13 +161,28 @@ Enable verbose output in `platformio.ini`:
 build_flags = -DDEBUG_MODE
 ```
 
+## Maintenance
+
+### Replacing or updating a board
+
+- Keep only one board online at a time. All boards use the MQTT client ID `ArduinoClient`, so two would keep disconnecting each other.
+- Back up the current firmware before flashing a board that works. Double-tap reset to enter the bootloader, then run `bossac --port <port> -U true --read backup.bin`. Restore it with `bossac --port <port> --erase --write --verify --reset -U true backup.bin`. The backup contains your WiFi and MQTT passwords, so don't commit or share it.
+- The bootloader does not report the board's USB serial number. With several boards around, connect only the one you want to flash.
+- Updating the NINA firmware overwrites the sketch. Flash the sketch again afterwards.
+
+### Testing the offline reboot
+
+1. Note `reset_cause` and `uptime`.
+2. Block the board's access to the broker on the router, including the open connection, for at least 12 minutes. Then remove the block.
+3. The board should reconnect by itself with `reset_cause` 64 and an `uptime` that restarted during the block.
+
 ## Troubleshooting
 
 ### Common Issues
 
 1. **No P1 data**: Check cable connections and smart meter compatibility
 2. **WiFi connection fails**: Verify SSID/password in `arduino_secrets.h`
-3. **MQTT not connecting**: Check broker IP, credentials, and network access
+3. **MQTT not connecting**: Check broker IP, credentials, and network access. If the serial log shows WiFi connected but each MQTT attempt fails after about 20 s with `rc=-2`, the network is dropping the packets: allow the board's IP to reach the broker's MQTT port. A replacement board has a new MAC address, so it needs its own DHCP reservation or firewall rule
 4. **Data stops after 1 minute**: Ensure proper MQTT client type for your broker
 
 ### Recent Fixes Applied
